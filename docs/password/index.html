@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <title>パチ夫くん2 (FC) 攻略/解析 - パスワード</title>
+
+    <link rel="stylesheet" href="../asset/css/main.css">
+    <style>
+        table.char-table td {
+            text-align: center;
+        }
+        table.encode-table td {
+            text-align: center;
+        }
+        span.nonregular {
+            font-style: italic;
+            color: #0B7285;
+        }
+    </style>
+</head>
+<body>
+
+<header><a href="../">パチ夫くん2 (FC) 攻略/解析</a></header>
+
+<h1>パスワード</h1>
+
+<p>本作は 20 文字のパスワードを用いてゲーム状態のセーブ/ロードを行う。パスワード 1 文字あたりの情報量は 6 ビットで、全体の情報量は 120 ビットとなる。</p>
+
+<p>パスワードは RAM <code>$07B4-$07C7</code> に置かれる。ゲーム状態とパスワードの相互変換は以下のルーチンで行われる:</p>
+
+<table>
+<thead>
+    <tr><th>アドレス</th><th>内容</th></tr>
+</thead>
+<tbody>
+    <tr><td><code>$FBD4</code></td><td>ゲーム状態をパスワードにセーブする (パスワードへのエンコード処理は呼び出し元で行う)。</td></tr>
+    <tr><td><code>$FBE3</code></td><td>ゲーム状態をパスワードからロードする。</td></tr>
+</tbody>
+</table>
+
+<p>筆者作のパスワードライブラリ <a href="https://github.com/taotao54321/pachio2_password">pachio2_password</a> も適宜参照されたい (パスワードのセーブ/ロードおよび最短パスワードの探索を実装している)。</p>
+
+<h2 id="state">ゲーム状態</h2>
+
+<p>パスワードには以下の情報が記録される ("bits" はパスワード内での情報量):</p>
+
+<table>
+<thead>
+    <tr><th>識別子</th><th>アドレス</th><th>bits</th><th>内容</th></tr>
+</thead>
+<tbody>
+    <tr>
+        <td><code>stage</code></td>
+        <td><code>$D0</code></td>
+        <td style="text-align: right;">4</td>
+        <td>現在の面 (通常は 1〜10)。</td>
+    </tr>
+    <tr>
+        <td><code>life</code></td>
+        <td><code>$D1</code></td>
+        <td style="text-align: right;">4</td>
+        <td>残機 (プレイ中の自機を含まない)。</td>
+    </tr>
+    <tr>
+        <td><code>score</code></td>
+        <td><code>$D2-$D4</code></td>
+        <td style="text-align: right;">24</td>
+        <td>得点 (6 桁 packed BCD, リトルエンディアン)。</td>
+    </tr>
+    <tr>
+        <td><code>hand_ball</code></td>
+        <td><code>$D5-$D7</code></td>
+        <td style="text-align: right;">24</td>
+        <td>持ち玉 (6 桁 packed BCD, リトルエンディアン)。</td>
+    </tr>
+    <tr>
+        <td><code>stage_win</code></td>
+        <td><code>$D8</code></td>
+        <td style="text-align: right;">8</td>
+        <td>現在の面における打ち止め回数。</td>
+    </tr>
+    <tr>
+        <td><code>event_flags</code></td>
+        <td><code>$078F-$0793</code></td>
+        <td style="text-align: right;">40</td>
+        <td>イベントフラグ集合 (bitset, バイト内のビットは LSB-first)。<br>なお、<code>$0793</code> は起動時/ニューゲーム開始時に初期化されないため、未初期化値が読まれうる。</td>
+    </tr>
+    <tr>
+        <td><code>check</code></td>
+        <td></td>
+        <td style="text-align: right;">8</td>
+        <td>チェックサム。</td>
+    </tr>
+    <tr>
+        <td><code>key</code></td>
+        <td></td>
+        <td style="text-align: right;">8</td>
+        <td>暗号鍵。セーブ時は 0〜0xFF の乱数となる。</td>
+    </tr>
+</tbody>
+</table>
+
+<h2 id="char">パスワード文字</h2>
+
+<p>パスワードとして入力可能な文字は全部で 76 種あるが、正規のパスワード内に現れる文字は 64 種のみである。これらを「正規文字」、残りの 12 種を「非正規文字」と呼ぶ。</p>
+
+<p>パスワード文字コード表 (RAM <code>$07B4-$07C7</code> 上の値) を以下に示す。非正規文字については斜体で表示している。なお、"SP" は空白 (0x20) を意味するが、パスワード入力画面の仕様上、内部的にはハイフン (0xB0) として扱われる:</p>
+
+<table class="char-table">
+<thead>
+    <tr><th></th><th>x0</th><th>x1</th><th>x2</th><th>x3</th><th>x4</th><th>x5</th><th>x6</th><th>x7</th><th>x8</th><th>x9</th><th>xA</th><th>xB</th><th>xC</th><th>xD</th><th>xE</th><th>xF</th></tr>
+</thead>
+<tbody>
+    <tr><th>6x</th><td></td><td>が</td><td>ぎ</td><td>ぐ</td><td>げ</td><td>ご</td><td>ざ</td><td>じ</td><td>ず</td><td>ぜ</td><td>ぞ</td><td>だ</td><td><span class="nonregular">ぢ</span></td><td><span class="nonregular">づ</span></td><td>で</td><td>ど</td></tr>
+    <tr><th>7x</th><td>ば</td><td>び</td><td>ぶ</td><td>べ</td><td>ぼ</td><td>ぱ</td><td>ぴ</td><td>ぷ</td><td>ぺ</td><td>ぽ</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><th>8x</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><th>9x</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><th>Ax</th><td></td><td></td><td></td><td></td><td></td><td></td><td><span class="nonregular">を</span></td><td></td><td></td><td></td><td></td><td></td><td><span class="nonregular">ゃ</span></td><td><span class="nonregular">ゅ</span></td><td><span class="nonregular">ょ</span></td><td><span class="nonregular">っ</span></td></tr>
+    <tr><th>Bx</th><td><span class="nonregular">SP</span></td><td>あ</td><td>い</td><td>う</td><td>え</td><td><span class="nonregular">お</span></td><td>か</td><td>き</td><td>く</td><td>け</td><td>こ</td><td>さ</td><td>し</td><td>す</td><td>せ</td><td>そ</td></tr>
+    <tr><th>Cx</th><td>た</td><td>ち</td><td>つ</td><td>て</td><td>と</td><td>な</td><td>に</td><td><span class="nonregular">ぬ</span></td><td><span class="nonregular">ね</span></td><td>の</td><td>は</td><td>ひ</td><td>ふ</td><td>へ</td><td>ほ</td><td>ま</td></tr>
+    <tr><th>Dx</th><td>み</td><td>む</td><td>め</td><td>も</td><td>や</td><td>ゆ</td><td>よ</td><td>ら</td><td>り</td><td>る</td><td>れ</td><td>ろ</td><td>わ</td><td><span class="nonregular">ん</span></td><td></td><td></td></tr>
+</tbody>
+</table>
+
+<h2 id="save">パスワードへのセーブ処理</h2>
+
+<p>パスワードに記録すべき情報を格納したバイト列を「セーブデータ」と呼ぶ。</p>
+
+<p>ゲーム状態は以下のステップを経てパスワードに変換される:</p>
+
+<ul>
+    <li>ゲーム状態を 8-bit 形式セーブデータに変換する。これは各バイトが 8 ビットの情報を持つ長さ 15 の配列であり、RAM <code>$07A5-$07B3</code> に置かれる。</li>
+    <li>8-bit 形式セーブデータを 6-bit 形式セーブデータに変換する。これは各バイトが 6 ビットの情報を持つ長さ 20 の配列であり、RAM <code>$07B4-$07C7</code> に置かれる。</li>
+    <li>6-bit 形式セーブデータをパスワードにエンコードする (この変換は in-place に行われる)。</li>
+</ul>
+
+<h3 id="state-to-save8">ゲーム状態から 8-bit 形式セーブデータへの変換</h3>
+
+<p>8-bit 形式セーブデータを格納する長さ 15 のバイト列を <code>save8</code> とおく。</p>
+
+<p>まず <code>save8</code> にゲーム状態、チェックサム <code>check</code>、暗号鍵 <code>key</code>を以下のように格納する:</p>
+
+<table>
+<thead>
+    <tr><th>オフセット</th><th>内容</th></tr>
+</thead>
+<tbody>
+    <tr><td style="text-align: right;">0</td><td><code>score</code></td></tr>
+    <tr><td style="text-align: right;">3</td><td><code>hand_ball</code></td></tr>
+    <tr><td style="text-align: right;">6</td><td><code>stage_win</code></td></tr>
+    <tr><td style="text-align: right;">7</td><td>bit0-3:<code>life</code>, bit4-7:<code>stage</code></td></tr>
+    <tr><td style="text-align: right;">8</td><td><code>event_flags</code></td></tr>
+    <tr><td style="text-align: right;">13</td><td><code>check</code></td></tr>
+    <tr><td style="text-align: right;">14</td><td><code>key</code></td></tr>
+</tbody>
+</table>
+
+<p>ここで、<code>check</code> は <code>save8[0..=12]</code> の <code>u8</code> 総和、<code>key</code> は 0〜0xFF の乱数である。</p>
+
+<p>次に、<code>save8</code> に対するスクランブル処理を行う。スクランブル処理は <code>save8[0..=13]</code> に対して固定のバイト列を XOR するもので、たとえば Rust では以下のように書ける。なお、これは対称な操作 (2 回行うと元に戻る) なので、逆変換時も全く同じことを行えばよい:</p>
+
+<pre class="example"><code class="example">fn scramble(bytes: &amp;mut [u8; 15]) {
+    const XOR_ARRAY: [u8; 14] = [
+        0x99, 0xBB, 0x07, 0x20, 0x72, 0x62, 0x85, 0x70, 0x5B, 0x61,
+        0x99, 0xBB, 0x07, 0x20,
+    ];
+
+    for (b, xor) in bytes[..14].iter_mut().zip(XOR_ARRAY) {
+        *b ^= xor;
+    }
+}
+</code></pre>
+
+<p>次に、<code>save8</code> を <code>key</code> を用いて暗号化し、その結果が 8-bit 形式セーブデータとなる。暗号化処理は単に <code>save8[0..=13]</code> 全体をビット列とみなして <code>key</code> 回右ローテートするだけである (<code>save8</code> のバイト内のビットは MSB-first, 以下同様)。</p>
+
+<h3 id="save8-to-save6">8-bit 形式セーブデータから 6-bit 形式セーブデータへの変換</h3>
+
+<p>6-bit 形式セーブデータを格納する長さ 20 のバイト列を <code>save6</code> とおく。</p>
+
+<p><code>save8</code> 全体をビット列とみなし、先頭から 6 ビット単位で 20 回取り出し、それらを <code>save6</code> 内の各バイトに格納する。この結果が 6-bit 形式セーブデータとなる。</p>
+
+<h3 id="save6-to-password">6-bit 形式セーブデータからパスワードへのエンコード</h3>
+
+<p>6-bit 形式セーブデータ内の各バイト (値は <code>0..=0x3F</code>) を以下の規則で正規文字に変換したものがパスワードとなる:</p>
+
+<table class="encode-table">
+<thead>
+    <tr><th></th><th>x0</th><th>x1</th><th>x2</th><th>x3</th><th>x4</th><th>x5</th><th>x6</th><th>x7</th><th>x8</th><th>x9</th><th>xA</th><th>xB</th><th>xC</th><th>xD</th><th>xE</th><th>xF</th></tr>
+</thead>
+<tbody>
+    <tr><th>0x</th><td>ず</td><td>ぜ</td><td>ぞ</td><td>だ</td><td>で</td><td>ど</td><td>ば</td><td>び</td><td>ぶ</td><td>べ</td><td>ぼ</td><td>ぱ</td><td>ぴ</td><td>ぷ</td><td>ぺ</td><td>ぽ</td></tr>
+    <tr><th>1x</th><td>や</td><td>ゆ</td><td>よ</td><td>ら</td><td>り</td><td>る</td><td>れ</td><td>ろ</td><td>わ</td><td>が</td><td>ぎ</td><td>ぐ</td><td>げ</td><td>ご</td><td>ざ</td><td>じ</td></tr>
+    <tr><th>2x</th><td>つ</td><td>て</td><td>と</td><td>な</td><td>に</td><td>の</td><td>は</td><td>ひ</td><td>ふ</td><td>へ</td><td>ほ</td><td>ま</td><td>み</td><td>む</td><td>め</td><td>も</td></tr>
+    <tr><th>3x</th><td>あ</td><td>い</td><td>う</td><td>え</td><td>か</td><td>き</td><td>く</td><td>け</td><td>こ</td><td>さ</td><td>し</td><td>す</td><td>せ</td><td>そ</td><td>た</td><td>ち</td></tr>
+</tbody>
+</table>
+
+<p>なお、ここまでの処理から推測されるように、暗号鍵が同じならば似た状態に対しては似たパスワードが生成される (ただし暗号鍵は 256 通りあるので、通常プレイでこれが観察されることは少ないと思われる)。</p>
+
+<h2 id="load">パスワードからのロード処理</h2>
+
+<p>ロード処理は基本的にはセーブ処理の逆を行うだけである。つまり、パスワードは以下のステップを経てゲーム状態に変換される:</p>
+
+<ul>
+    <li>パスワードを 6-bit 形式セーブデータにデコードする。</li>
+    <li>6-bit 形式セーブデータを 8-bit 形式セーブデータに変換する。</li>
+    <li>8-bit 形式セーブデータをゲーム状態に変換する。</li>
+</ul>
+
+<h3 id="password-to-save6">パスワードから 6-bit 形式セーブデータへのデコード</h3>
+
+<p>まず <code>save6</code> にパスワードの文字コードが格納された状態から始める。<a href="#save6-to-password">エンコード</a>の逆変換を行うことで <code>save6</code> の先頭から順に文字をバイトに変換していくが、途中で非正規文字が現れた場合、その文字以降については変換を行わず文字コードをそのままバイトとして扱う。この結果が 6-bit 形式セーブデータとなる (各バイトの上位 2 ビットは無視される)。</p>
+
+<h3 id="save6-to-save8">6-bit 形式セーブデータから 8-bit 形式セーブデータへの変換</h3>
+
+<p><a href="#save8-to-save6">セーブ時の処理</a>の逆を行うだけである。</p>
+
+<h3 id="save8-to-state">8-bit 形式セーブデータからゲーム状態への変換</h3>
+
+<p>基本的には<a href="#state-to-save8">セーブ時の処理</a>の逆を行うだけである。チェックサムが正しくない場合、不正なパスワードとみなされてロードは失敗する。</p>
+
+<p>なお、ゲーム状態に関する値域チェックは行われないので、不正な値をロードさせることもできる。たとえば、面を 1〜10 の範囲外にすると画面がバグる。</p>
+
+<h2 id="shortest">最短パスワード</h2>
+
+<p>ロード可能なパスワードは最短で 2 文字 (3 文字目以降は空白) であり、全部で 20 種存在する。一覧を以下に示す (イベントフラグ以外のゲーム状態は全て同じである)。なお、暗号鍵は全て 0x30 である (<a href="#password-to-save6">デコード処理</a>を参照):
+
+<table>
+<thead>
+    <tr>
+        <th>パスワード</th>
+        <th><code>stage</code></th>
+        <th><code>life</code></th>
+        <th><code>score</code></th>
+        <th><code>hand_ball</code></th>
+        <th><code>stage_win</code></th>
+        <th><code>event_flags</code></th>
+    </tr>
+</thead>
+<tbody>
+    <tr><td>げが</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x2A, 0xFD, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ずぎ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x5A, 0xCD, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ぢゆ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xEA, 0x3D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>でぐ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x4A, 0xDD, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ぶげ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x7A, 0xAD, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ぴご</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x6A, 0xBD, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ぴん</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x6A, 0xBD, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ゃゆ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xEA, 0x3D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>あざ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x9A, 0x8D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>かじ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x8A, 0x9D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>こや</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xBA, 0x6D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>せゆ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xAA, 0x7D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>つよ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xDA, 0x4D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>にら</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xCA, 0x5D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ねわ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x7A, 0xAD, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>ふり</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xFA, 0x2D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>みる</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0xEA, 0x3D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>やれ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x1A, 0x0D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>りろ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x0A, 0x1D, 0xA9, 0x78, 0x0B]</td></tr>
+    <tr><td>わわ</td><td style="text-align: right;">7</td><td style="text-align: right;">12</td><td style="text-align: right;">0x37B75A</td><td style="text-align: right;">0x527EE3</td><td style="text-align: right;">70</td><td>[0x3A, 0xED, 0xA9, 0x78, 0x0B]</td></tr>
+</tbody>
+</table>
+
+</body>
+</html>
