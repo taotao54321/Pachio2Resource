@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <title>パチ夫くん2 (FC) 攻略/解析 - 得点</title>
+
+    <link rel="stylesheet" href="../asset/css/main.css">
+</head>
+<body>
+
+<header><a href="../">パチ夫くん2 (FC) 攻略/解析</a></header>
+
+<h1>得点</h1>
+
+<p>得点は大まかにはゲームプレイを通じて稼いだ玉の合計数である。得点は以下の要素に影響する:</p>
+
+<ul>
+    <li>最終戦に進めるかどうかの判定</li>
+    <li>エンディング後のタイトル画面の装飾</li>
+</ul>
+
+<h2 id="last-stage">最終戦に進めるかどうかの判定</h2>
+
+<p>最後の店 (じゃんぷ) クリア時の得点が 250000 以上ならば最終戦に進める。さもなくば大王に怒られてタイトルに戻される:</p>
+
+<img src="LastStageFail.webp" alt="大王に怒られてタイトルに戻される">
+
+<h2 id="title">エンディング後のタイトル画面の装飾</h2>
+
+<p>最終戦をクリアすると、最後の店クリア時の得点 (最終戦で稼いだ玉は加算されない) に応じて「プレイヤーランク」という値が計算される。プレイヤーランクは 1〜4 で、値が大きい方が高評価となる。</p>
+
+<p>プレイヤーランクはエンディングからタイトルに戻った際のタイトル画面の装飾に影響する。各プレイヤーランクに対応する得点条件および装飾付きタイトル画面を以下に示す。なお、プレイヤーランクが 1〜4 以外の場合はタイトル画面は無装飾となる:</p>
+
+<table>
+<tbody>
+    <tr>
+        <th>ランク</th>
+        <td style="text-align: center;">1</td>
+        <td style="text-align: center;">2</td>
+        <td style="text-align: center;">3</td>
+        <td style="text-align: center;">4</td>
+    </tr>
+    <tr>
+        <th>得点条件</th>
+        <td>25万以上30万未満</td>
+        <td>30万以上35万未満</td>
+        <td>35万以上40万未満</td>
+        <td>40万以上</td>
+    </tr>
+    <tr>
+        <th>タイトル画面</th>
+        <td><img src="Rank1.webp" alt="タイトル画面 ランク1"></td>
+        <td><img src="Rank2.webp" alt="タイトル画面 ランク2"></td>
+        <td><img src="Rank3.webp" alt="タイトル画面 ランク3"></td>
+        <td><img src="Rank4.webp" alt="タイトル画面 ランク4"></td>
+    </tr>
+</tbody>
+</table>
+
+<p>なお、プレイヤーランク変数 (RAM <code>$01FF</code>) はハードリセット時に 0 に初期化され、ソフトリセットでは変化しない。ただし、この初期化は「ソフトリセット判定用 magic バイト列 (RAM <code>$0100-$0101</code>) を初期化してからプレイヤーランクを初期化する」という処理になっているため、サブフレームリセットを使えばプレイヤーランクを未初期化のままにすることもできる。</p>
+
+</body>
+</html>
